@@ -1,0 +1,186 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<title>CTRL-A App · Architecture Outline · July 2026</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>
+  @page { size: 8.5in 11in; margin: 1in; }
+  body { font-family: Georgia, "Times New Roman", serif; font-size: 11pt; line-height: 1.5; color: #22201b; }
+  h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 4pt; }
+  h2 { font-size: 15pt; margin: 26pt 0 6pt; border-bottom: 1.5pt solid #3B2114; padding-bottom: 4pt; }
+  h3 { font-size: 12pt; margin: 15pt 0 4pt; color: #90422C; }
+  p { margin: 0 0 9pt; }
+  ul, ol { margin: 0 0 9pt 18pt; }
+  li { margin-bottom: 4pt; }
+  .kicker { font-family: Consolas, monospace; font-size: 9pt; letter-spacing: 2pt; text-transform: uppercase; color: #90422C; margin-bottom: 8pt; }
+  .meta { font-size: 9.5pt; color: #6f685c; margin-bottom: 18pt; }
+  .principle { background: #f6ecd7; border-left: 4pt solid #b6852a; padding: 8pt 12pt; margin: 0 0 12pt; }
+  .critical { background: #f4e3dd; border-left: 4pt solid #a9432f; padding: 8pt 12pt; margin: 0 0 12pt; }
+  .callout { background: #efe9dd; border-left: 5pt solid #3B2114; padding: 8pt 12pt; margin: 0 0 12pt; }
+  table { border-collapse: collapse; width: 100%; margin: 0 0 12pt; font-size: 10pt; }
+  th { background: #efe9dd; text-align: left; padding: 6pt 8pt; border: 0.75pt solid #c9c1b0; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.5pt; }
+  td { padding: 6pt 8pt; border: 0.75pt solid #c9c1b0; vertical-align: top; }
+  .diff-low { color: #1f6b4f; font-weight: bold; }
+  .diff-med { color: #b6852a; font-weight: bold; }
+  .diff-high { color: #a9432f; font-weight: bold; }
+  pre.tree { font-family: Consolas, monospace; font-size: 8.5pt; line-height: 1.45; background: #efe9dd; padding: 10pt 12pt; margin: 0 0 12pt; white-space: pre; }
+  .flag { font-weight: bold; color: #90422C; }
+</style>
+</head>
+<body>
+
+<p class="kicker">ROV Studios · Internal Planning Document</p>
+<h1>CTRL-A App: Architecture &amp; Structure Outline</h1>
+<p class="meta">July 5, 2026 · Mobile app version of CTRL-A, built with React Native via Expo, tested locally on-device with Expo Go. Architecture only, no code. Assumptions: solo builder, first app, one test phone over local wifi, the Next.js site remains the content source of truth, a new volume ships monthly. Everything is structured so v1 runs entirely in Expo Go with zero backend.</p>
+
+<h2>1. Purpose &amp; positioning</h2>
+<p>CTRL-A the app is a monthly field guide for working creatives that lives on your phone: you open it to read this month's volume, and you stay for the tools around it. There is a real tension between "magazine reader" and "creative toolset," and the recommendation is firm: <b>the volume is the front door.</b> The home screen is always the current volume's cover, because the monthly drop is the heartbeat that gives everything else a reason to refresh. Toolkits, the Cookbook, Events, and Vantage are rooms off that hallway, not competing front doors. An app that opens onto a tool grid feels like a utility; an app that opens onto this month's cover feels like a publication you subscribe to, which is exactly what justifies the gate.</p>
+
+<h2>2. Audience &amp; use cases</h2>
+<ol>
+<li><b>The commute read.</b> A designer on the train opens the new volume, reads the deep feature and craft note in one sitting, saves two music picks for later.</li>
+<li><b>The gear check.</b> A musician mid-session wonders what CTRL-A recommends for de-essing, opens the Music toolkit, drills into the FabFilter pick, taps out to the product page.</li>
+<li><b>The late-night focus block.</b> A developer at 11pm opens Vantage, picks the world that matches their head, starts a 50-minute timer with ambient audio, and works.</li>
+<li><b>The galley run.</b> Someone deep in a work session opens the Cookbook, filters by "under 15 minutes," and cooks a recipe with steps designed for one-handed reading.</li>
+<li><b>The Friday plan.</b> An Atlanta creative checks ATL Events for the weekend, sees three dated listings, taps through to the official ticket page.</li>
+</ol>
+
+<h2>3. Architecture: three layers, kept strictly separate</h2>
+<div class="critical">
+<p><b>The most important structural decision in the whole project:</b> content, features, and the gate are three different problems that change on three different schedules. Keep them in separate folders, separate mental buckets, and never let one reach into another's internals.</p>
+</div>
+
+<h3>Layer 1: Content (volumes, toolkits, cookbook, events)</h3>
+<p><b>Plain language:</b> everything that changes monthly. It is data, not code: titles, blurbs, image references, event dates, recipe steps.</p>
+<p><b>Server vs. in-app:</b> long-term this wants to live on a server so a new volume appears without shipping an app update. But not on day one. <b>Start with content bundled inside the app as local data files</b>, exactly like the website's <i>data.ts</i> does today: one file per volume, exporting the feature, craft note, music picks, toolkit picks, recipes, and events. This content already exists structured this way on the web, which is a massive head start; the app's content files can mirror the website's volume files nearly one-to-one.</p>
+<p><b>Upgrade path:</b> when bundled files get old (they will: events especially), move content to a hosted JSON source. The beginner-friendliest option is literally a JSON file on a URL you control (the existing Vercel site can serve it from a route). The next step up is a headless CMS. Recommended when the time comes: <b>Sanity or Supabase.</b> Supabase doubles as the auth layer later, which means one service instead of two. Trade-off: Supabase is a database, so content editing is less pleasant than a CMS; Sanity has a lovely editor but is one more service and one more bill.</p>
+<p><b>Beginner difficulty:</b> <span class="diff-low">LOW</span> for bundled files (copy-paste from the website), <span class="diff-med">MEDIUM</span> for fetched JSON, <span class="diff-med">MEDIUM-HIGH</span> for a real CMS.</p>
+<div class="principle">
+<p><b>One special rule for events:</b> events are the only content that goes stale between volumes. Filter them by date <b>in the app at render time</b> (hide anything past today). That way even bundled events age off correctly without a server.</p>
+</div>
+
+<h3>Layer 2: Features &amp; interaction (Vantage, timer, audio, saved items)</h3>
+<p><b>Plain language:</b> the code that does things: animating worlds, playing ambient sound, counting down a session, remembering what you saved. None of it needs a server. All state lives on the phone.</p>
+<p><b>Server vs. in-app:</b> entirely in-app. Saved picks and session history go in local device storage (Expo's AsyncStorage, included in Expo Go). Cross-device sync is a server feature for much later; do not build it now.</p>
+<p><b>Expo Go compatibility:</b> the pillars are expo-av / expo-audio for ambient sound, React Native Reanimated for animation, and plain JavaScript timers with a "keep awake" flag for sessions. All three ship inside Expo Go.</p>
+<p><b>Beginner difficulty:</b> <span class="diff-med">MEDIUM</span> overall, <span class="diff-high">HIGH</span> for Vantage specifically (Section 5).</p>
+
+<h3>Layer 3: Auth &amp; subscription gate</h3>
+<p><b>Plain language:</b> the bouncer at the door. Long-term: real accounts and real recurring billing. Today: a stage prop that looks like a bouncer.</p>
+<p><b>The mock version (now):</b> a login screen that accepts anything (or one hardcoded email/password), sets an <i>isSubscribed = true</i> flag stored on the device, and lets you through. That's it. This is genuinely the right call, not a shortcut to feel bad about, because it builds all the <i>plumbing</i> (locked screens check the flag, the app routes to login when the flag is absent) and later you only swap what sets the flag.</p>
+<p><b>Why real billing can't run in Expo Go:</b> subscription payments on phones must go through Apple/Google's native billing systems, and the libraries that talk to those systems (RevenueCat, react-native-iap) contain native code that is not baked into the Expo Go app. Expo Go can only run JavaScript on top of the native modules it already contains. Real billing requires an Expo <b>development build</b> (your own custom version of the Expo Go shell, built with EAS, installed on your phone directly), plus App Store / Play Store developer accounts. That is a Phase 4 problem.</p>
+<p><b>Recommended path when real:</b> Supabase Auth for accounts (free tier, email login, pairs with Supabase content) + <b>RevenueCat</b> for subscriptions (it wraps both app stores' billing and answers "is this user subscribed?" with one check; trade-off: another service, and a cut above $2.5k/mo revenue). Never roll your own billing verification.</p>
+<p><b>Beginner difficulty:</b> <span class="diff-low">LOW</span> for the mock, <span class="diff-high">HIGH</span> for real billing (universally the most painful part of any subscription app, which is exactly why it's deferred).</p>
+
+<h2>4. App structure / navigation</h2>
+<p>Use Expo Router (file-based navigation, included, works in Expo Go). Structure: a launch check, an auth gate, then a <b>tab bar with four tabs</b>, plus Vantage as a full-screen modal experience that deliberately escapes the tab bar (it's a focus space; chrome would break the spell).</p>
+<pre class="tree">Launch (splash: checks stored "subscribed" flag)
+│
+├─ Not flagged → Gate
+│   ├─ Welcome / pitch screen (what CTRL-A is)
+│   └─ Mock login screen → sets flag → Main
+│
+└─ Flagged → Main (tab bar)
+    │
+    ├─ Tab 1: VOLUME (front door, opens on current cover)
+    │   ├─ Volume home (cover + table of contents)
+    │   ├─ Deep feature (long-read screen)
+    │   ├─ Craft note / art form screen
+    │   ├─ Music picks ("On Repeat") screen
+    │   ├─ Closing editorial note screen
+    │   └─ Archive (past volumes list → same screens per volume)
+    │
+    ├─ Tab 2: TOOLKITS
+    │   ├─ Toolkit hub (Music / Web Dev / Design cards)
+    │   ├─ Category list (e.g. Music's ~12 picks)
+    │   │   └─ Pick detail (what it is, why we picked it, link out)
+    │   └─ Guide screen per category (e.g. "Setting Up Your First Session")
+    │
+    ├─ Tab 3: GALLEY
+    │   ├─ Cookbook list (filter: time / cost / category)
+    │   │   └─ Recipe detail (time, cost, servings, big-type steps)
+    │   └─ ATL Events list (date-sorted, past hidden)
+    │       └─ Event detail → external link out
+    │
+    ├─ Tab 4: YOU
+    │   ├─ Saved items (picks, recipes, events)
+    │   ├─ Session history (Vantage stats)
+    │   └─ Settings (audio on/off, account, sign out)
+    │
+    └─ VANTAGE (launched from a persistent button on Volume home
+        and Tab 4; presents full-screen, hides tab bar)
+        ├─ World select ("the belt": Root, Sacral, Heart, Third Eye, Crown)
+        ├─ Session setup (duration, audio on/off)
+        ├─ Active session (world visuals + ambient audio + timer)
+        └─ Session complete (summary → save to history)</pre>
+<p>Cookbook and Events share a tab because both are "life around the work" and neither carries a tab alone. If Events grows, split it later.</p>
+
+<h2>5. Vantage deep-dive</h2>
+<p>This is the hardest feature and it deserves its own workstream, built last, behind everything else.</p>
+<h3>What each world actually needs</h3>
+<ul>
+<li><b>Continuous ambient animation:</b> a living background (drifting gradients, particles, slow light). On the web this is canvas draw loops; on mobile the equivalent choices are Reanimated (JavaScript-defined animations that run on the native UI thread), Lottie files (pre-made animations exported from After Effects, played back cheaply), or Skia (a full 2D drawing engine, the true canvas equivalent).</li>
+<li><b>Ambient audio:</b> looping soundscape per world, fading between worlds, continuing while the screen dims. expo-av (and its successor expo-audio) handles looping and volume fades and is in Expo Go. True background audio (music keeps playing when the app is minimized) needs a config flag that <b>works in a development build but is unreliable in Expo Go on iOS</b>; for v1, treat audio as "plays while the app is open" and use expo-keep-awake (included) to stop the screen sleeping during a session.</li>
+<li><b>Timer state:</b> a session countdown that survives briefly leaving the app. Don't run a ticking timer in the background; instead store "session ends at 11:47pm" and compute remaining time whenever the app wakes. Add a local notification via expo-notifications ("session complete") so the phone alerts you even if the app is closed. Both work in Expo Go (with minor notification limitations on Android in Go).</li>
+</ul>
+<h3>Included in Expo Go</h3>
+<p>Reanimated, Lottie (lottie-react-native is bundled), expo-av / expo-audio, expo-haptics (a soft buzz on world-switch is cheap magic), expo-keep-awake, expo-notifications, expo-linear-gradient. That is genuinely enough for a beautiful Vantage.</p>
+<h3>Needs a development build</h3>
+<p>React Native Skia's newest versions (Expo Go carries <i>a</i> version, but you're pinned to whatever it ships), any shader-level GPU work, and rock-solid backgrounded audio. If you find yourself wanting the website's full canvas cosmos, that's the moment to graduate.</p>
+<div class="callout">
+<p><b>Blunt difficulty assessment:</b> building five distinct, continuously animated, audio-reactive worlds is a <span class="diff-high">HIGH</span> difficulty, multi-week effort for a first-timer, and it's where beginners burn out. <b>The v1 fallback to actually ship:</b> each world is a full-screen looping gradient animation (Reanimated, two or three slowly drifting colored blobs per world's palette) + one looping audio track + the timer. No particles, no parallax, no Skia. That version is achievable in days, still feels transportive because color plus sound plus a dimmed room does most of the work, and every world can be upgraded independently later.</p>
+</div>
+
+<h2>6. Animation strategy</h2>
+<p><b>Where heavy animation earns its place:</b> Vantage (it <i>is</i> the product there), the monthly cover reveal on the Volume home, and screen-to-screen transitions in the reader (a cover that expands into the feature). These are the brand moments.</p>
+<p><b>Where it's just risk:</b> animating list items in the Toolkits, parallax in long reads, animated tab icons, loading flourishes. Skip all of it in v1. A magazine app that scrolls at a flawless 60fps feels more premium than one with stuttering delights.</p>
+<p><b>The approach in plain terms:</b> React Native normally runs logic on a JavaScript thread and draws on a native thread; animations driven from JavaScript stutter whenever JavaScript is busy. <b>Reanimated</b> solves this by running the animation itself on the native side, so it stays smooth even mid-work. It's the standard, it's in Expo Go, and it should be the only animation library in v1. For anything ornate (a bespoke logo animation), use <b>Lottie</b>: a designer-made animation file that plays like a video but scales like a vector, nearly free to run.</p>
+<p><b>Battery and performance rules:</b> animate only transform and opacity (cheap for the GPU), never animate layout properties like width or margin; pause every animation the moment its screen loses focus (worlds must stop rendering when Vantage closes); cap Vantage's ambition per world until it's been tested on the actual phone over several minutes, because thermal throttling shows up late, not in the first thirty seconds.</p>
+
+<h2>7. Data model (plain English)</h2>
+<table>
+<tr><th>Object</th><th>What it is and how it relates</th></tr>
+<tr><td><b>User</b></td><td>Who's logged in, plus a <b>subscription status</b> (in v1, one stored flag; later, an answer RevenueCat gives you). Everything else hangs off the user only loosely; content is the same for everyone.</td></tr>
+<tr><td><b>Volume</b></td><td>The monthly unit. Has a number, a title, a cover, and <i>contains</i> one deep feature, one craft note, a set of music picks, one closing note, a set of recipes, and a set of events. The volume is the parent of almost everything, mirroring the website's "one file per volume" pattern.</td></tr>
+<tr><td><b>Toolkit pick</b></td><td>Belongs to a category (Music, Web Dev, Design), has a name, a "why we picked it," and an outbound link. Toolkits are <b>living libraries versioned by month</b> rather than owned by a volume: each monthly update can add, drop, or re-annotate picks, but the toolkit persists across volumes.</td></tr>
+<tr><td><b>Recipe</b></td><td>Time, cost, servings, ordered steps, and the volume it arrived with.</td></tr>
+<tr><td><b>Event</b></td><td>Title, date(s), venue, outbound official link. Considered dead the day after its date; the app hides it rather than deleting it.</td></tr>
+<tr><td><b>Saved item</b></td><td>A pointer from the user to any pick, recipe, or event, stored on the device.</td></tr>
+<tr><td><b>Session record</b></td><td>A Vantage session: which world, how long, when. Stored on the device, feeds the "You" tab.</td></tr>
+</table>
+
+<h2>8. Build phases</h2>
+<table>
+<tr><th>Phase</th><th>Duration</th><th>What ships</th></tr>
+<tr><td><b>Phase 0: walking skeleton</b></td><td>A weekend</td><td>Expo project, tab bar, every screen exists as a placeholder, mock gate works end-to-end. You can tap through the whole app on your phone. Nothing is pretty.</td></tr>
+<tr><td><b>Phase 1: the reader (= v1)</b></td><td>1–2 weeks</td><td>Port one volume's content from the website's data files into the app. Volume home, feature, craft note, music picks, closing note, all styled. <b>Cut from v1:</b> Vantage, saved items, archive, animations beyond basic transitions, events (or ship them static), any backend.</td></tr>
+<tr><td><b>Phase 2: the shelves</b></td><td>1–2 weeks</td><td>Toolkits (all three categories + pick details + guides), Cookbook, Events with date-based aging, saved items in local storage.</td></tr>
+<tr><td><b>Phase 3: Vantage + polish</b></td><td>2–4 weeks, honestly</td><td>Fallback version first (gradients + audio + timer + notifications), then upgrade worlds one at a time. Also the polish pass: cover reveal, reader transitions, haptics.</td></tr>
+<tr><td><b>Phase 4: leave the nest</b></td><td>~1 focused week for the transition itself</td><td>Triggered by whichever comes first: (a) tired of shipping content by editing app files → content moves to hosted JSON/CMS; or (b) you want real subscribers → Supabase Auth + RevenueCat + an EAS development build, because billing libraries can't run in Expo Go. Expect Apple developer account, EAS setup, and install-on-device workflow the first time.</td></tr>
+</table>
+<div class="principle">
+<p><b>The graduation rule:</b> stay on Expo Go until a specific feature forces you off. Do not leave early "to be ready."</p>
+</div>
+
+<h2>9. Top 5 risks for this specific app</h2>
+<ol>
+<li><b>Vantage scope-sucks the whole project.</b> It's the fun part and the hard part. <span class="flag">Mitigation:</span> it is Phase 3, the fallback version is the committed target, and the reader must ship first.</li>
+<li><b>Untestable billing distorts the architecture.</b> You design screens around a subscription flow you can't run. <span class="flag">Mitigation:</span> isolate the gate behind a single "is subscribed?" question the rest of the app asks; only that one spot ever changes.</li>
+<li><b>Monthly content becomes a chore that kills the cadence.</b> Editing app data files every month gets old by month three. <span class="flag">Mitigation:</span> mirror the website's volume-file format exactly so a volume is a copy-paste, and treat "content fatigue" as the trigger for Phase 4a.</li>
+<li><b>Animation performance that lies to you.</b> Everything is smooth in a 10-second test, then the phone heats up eight minutes into a Vantage session. <span class="flag">Mitigation:</span> test every world with a full 25-minute session on the real phone before calling it done, and pause all off-screen animation.</li>
+<li><b>A silent Expo Go ceiling.</b> You install a library a tutorial recommends, it has native code, and Expo Go crashes with a baffling error. <span class="flag">Mitigation:</span> before adding any package, check it's in the Expo SDK or documented as Expo Go compatible; prefer <i>npx expo install</i> over <i>npm install</i>, which picks compatible versions for you.</li>
+</ol>
+
+<h2>The 3 decisions to make before any code</h2>
+<ol>
+<li><b>Is the volume the front door, yes or no?</b> Recommendation: yes. This decides the tab structure, the home screen, and what the app fundamentally is. Change it later and you rebuild navigation.</li>
+<li><b>What is the committed v1 of Vantage: the fallback (gradient + audio + timer) or the full five-world cosmos?</b> Decide now and write it down, because the temptation mid-build is real, and the answer determines whether v1 ships in weeks or months.</li>
+<li><b>Where does month 2's content come from: another bundled file (fine!) or hosted JSON from day one?</b> Bundled is faster today; hosted means the update habit is real from the start. Either is defensible, but pick deliberately, because it sets the monthly publishing ritual.</li>
+</ol>
+
+<div class="callout">
+<p><b>Closing note:</b> the website's per-volume data files, the Fold's five-world structure, and the galley/toolkit content are already shaped almost exactly like the app's content layer wants. The app is less "build from scratch" and more "re-house existing structured content in React Native," which is the best possible starting position for a first app.</p>
+</div>
+
+</body>
+</html>
